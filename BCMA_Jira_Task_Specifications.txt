@@ -1,0 +1,282 @@
+﻿T01 – On-prem PostgreSQL Setup & Connectivity
+Workstream: Infrastructure   |   Issue type: Task
+
+Objective
+Establish secure and reliable connectivity between the existing BCMA and Flink components hosted on GKE and the on-premise PostgreSQL platform to support historical metric persistence and retrieval.
+
+Implementation Steps
+- Configure PostgreSQL database, application schemas and service accounts across applicable environments.
+- Establish network connectivity between GKE and on-premise PostgreSQL, including firewall, routing and DNS requirements.
+- Configure authentication, TLS and credentials using existing security and secrets management standards.
+- Establish appropriate connection pooling and database connection limits.
+- Validate connectivity and network latency from BCMA and Flink workloads.
+- Establish version-controlled database deployment and migration processes.
+- Confirm database backup, recovery, monitoring and operational support arrangements.
+
+Exclusions
+- Changes to existing IKP and Kafka connectivity.
+- Physical historical metrics schema design.
+- Connectivity to future sources such as SMT, Splunk and ODS/Unicorn DB.
+
+Acceptance Criteria
+- BCMA and Flink workloads can securely establish PostgreSQL connections.
+- Read and write operations are successfully demonstrated from GKE.
+- Database credentials and connectivity configuration are externalised from application code.
+- Connectivity and database configuration can be replicated across applicable environments.
+- Connection recovery following temporary network interruption is demonstrated.
+- Database monitoring, backup and operational support responsibilities are agreed.
+
+Dependencies
+PostgreSQL platform availability; network and security teams
+
+------------------------------------------------------------
+
+T02 – Historical Metrics Database Design
+Workstream: Backend   |   Issue type: Task
+
+Objective
+Implement a scalable and extensible PostgreSQL data model for historical BCI and TCI observations.
+
+Implementation Steps
+- Support BAID, service, environment, metric, source, host and resource dimensions.
+- Reuse existing ASR mappings and metric definitions.
+- Implement hourly observations with applicable average, peak, minimum and sample-count values.
+- Implement time-based partitioning, indexes, duplicate prevention and automated retention.
+- Accommodate future SMT, Splunk and ODS integrations through a generic resource and metric model.
+
+Exclusions
+Implementation of future integrations or changes to existing metric configuration.
+
+Acceptance Criteria
+- Supports 13 months of hourly BCI and TCI observations.
+- Supports host and individual filesystem-level metrics.
+- Production and Non-Production observations are independently queryable.
+- New metrics and sources can be accommodated without core schema changes.
+- Retention is automated and duplicate observations are prevented.
+- Database schema and deployment scripts are version-controlled.
+
+Dependencies
+T01 for deployment; existing Redis and BCMA metadata review
+
+------------------------------------------------------------
+
+T03 – Extend BCI Persistence – AppD
+Workstream: Backend   |   Issue type: Task
+
+Objective
+Extend the existing AppD integration to retain historical BCI observations in PostgreSQL.
+
+Implementation Steps
+- Reuse existing AppD API integration and configured metric selections.
+- Persist default Calls/min and two additional configured BCI metrics.
+- Implement scheduled incremental collection independent of form access.
+- Normalise observations to hourly granularity.
+- Implement checkpointing, retry and duplicate prevention.
+
+Exclusions
+Changes to existing BCI configuration, ASR mapping or Business Capacity Form auto-population.
+
+Acceptance Criteria
+- All three configured BCIs are persisted against the correct BAID, service and environment.
+- Historical collection operates independently of user interaction.
+- Failed collections can be retried without duplication.
+- Existing BCI auto-population remains unaffected.
+
+Dependencies
+T01, T02
+
+------------------------------------------------------------
+
+T04 – Extend TCI Persistence – Flink
+Workstream: Backend   |   Issue type: Task
+
+Objective
+Extend the existing Flink processing to persist host-aware historical TCIs in PostgreSQL.
+
+Implementation Steps
+- Reuse existing Kafka topics, ASR lookup and metric filtering.
+- Preserve host and filesystem identifiers during aggregation.
+- Derive hourly observations from existing 10-minute windows using appropriate aggregation rules.
+- Implement PostgreSQL sink with batch writes, retries and idempotent updates.
+- Retain existing Flink parallelism of 24 initially.
+
+Exclusions
+Kafka redesign, changes to existing TCI calculations or onboarding new monitoring sources.
+
+Acceptance Criteria
+- CPU, memory and filesystem observations are persisted at hourly granularity.
+- Host and filesystem-level information is retained.
+- Environment suffixes are correctly mapped to historical observations.
+- Hourly values reconcile with contributing source observations.
+- Replay and temporary database failures do not cause duplicate or stale observations.
+- Existing TCI processing remains unaffected.
+
+Dependencies
+T01, T02; confirm host identifiers and aggregation statistics
+
+------------------------------------------------------------
+
+T05 – Historical Metrics Query Framework
+Workstream: Backend   |   Issue type: Task
+
+Objective
+Implement a common, efficient query framework for historical BCI and TCI data.
+
+Implementation Steps
+- Support queries by BAID, service, environment, metric, host, filesystem and time range.
+- Support hourly retrieval and daily summaries for longer periods.
+- Implement metric and resource discovery using existing metadata.
+- Optimise queries using partitioning, indexing and selective rollups.
+- Expose reusable query interfaces for existing and future BCMA consumers.
+- Implement query limits and historical data coverage information.
+
+Exclusions
+Frontend visualisation and implementation of future CEP, EIT or Business App Assessment calculations.
+
+Acceptance Criteria
+- Up to 13 months of available historical data can be retrieved.
+- BCI and TCI queries use a common framework.
+- Additional metrics can be queried without metric-specific API development.
+- Missing observations are distinguishable from zero values.
+- Historical queries meet agreed performance targets.
+
+Dependencies
+T02; integration validation with T03, T04
+
+------------------------------------------------------------
+
+T06 – Historical Metrics UI Prototype
+Workstream: UI/UX   |   Issue type: Task
+
+Objective
+Agree how BCMA users will retrieve and explore historical BCI and TCI observations.
+
+Implementation Steps
+- Prototype BAID, environment, metric and date-range selection.
+- Demonstrate historical BCI and TCI trends.
+- Demonstrate host and filesystem drill-down.
+- Demonstrate average and peak utilisation views and host comparison.
+- Review proposed interactions with stakeholders.
+
+Exclusions
+Production-ready code, live database integration and redesign of existing forms.
+
+Acceptance Criteria
+- Interactive prototype demonstrates agreed historical analysis journeys.
+- User interactions and frontend requirements are agreed.
+- Required backend query interfaces are identified.
+
+Dependencies
+Existing BCMA UI standards; representative users
+
+------------------------------------------------------------
+
+T07 – Historical Metrics UI Implementation
+Workstream: Frontend   |   Issue type: Task
+
+Objective
+Implement the agreed historical metrics view within BCMA.
+
+Implementation Steps
+- Integrate historical query and discovery interfaces.
+- Implement BAID, environment, metric and date-range filters.
+- Display BCI and TCI historical trends.
+- Implement host and filesystem drill-down and comparison.
+- Display available historical coverage and handle missing data.
+
+Exclusions
+Redesign of existing BCI/TCI forms, metric configuration and auto-population functionality.
+
+Acceptance Criteria
+- Users can retrieve and visualise available historical BCI and TCI data.
+- Host and filesystem-level utilisation is accessible.
+- Additional configured numeric metrics are dynamically available.
+- Historical date ranges and environment filters operate correctly.
+- UI conforms to the agreed prototype.
+
+Dependencies
+T05, T06
+
+------------------------------------------------------------
+
+T08 – Redis Migration & Historical Backfill
+Workstream: Migration   |   Issue type: Task
+
+Objective
+Migrate available historical observations into PostgreSQL.
+
+Implementation Steps
+- Map existing Redis curated aggregate structures to the PostgreSQL schema.
+- Develop repeatable extraction, transformation and loading scripts.
+- Convert existing 10-minute observations into hourly aggregates where supported.
+- Assess historical backfill availability from AppD and Kafka.
+- Implement reconciliation and migration reporting.
+
+Exclusions
+Migration of discarded records and reconstruction of unavailable historical data.
+
+Acceptance Criteria
+- Available Redis observations are successfully migrated.
+- Migration scripts are restartable and idempotent.
+- Migrated values reconcile with existing aggregates.
+- Available additional history is backfilled where feasible.
+- Historical coverage and any gaps are documented.
+
+Dependencies
+T02–T04; source history availability; Redis three-day TTL
+
+------------------------------------------------------------
+
+T09 – Performance & Scalability Validation
+Workstream: PVT   |   Issue type: Task
+
+Objective
+Validate PostgreSQL historical storage and query efficiency against anticipated growth.
+
+Implementation Steps
+- Benchmark representative 13-month datasets.
+- Test BAID, host, filesystem and multi-metric queries.
+- Assess scalability as hosts, metrics and sources increase.
+- Validate concurrent ingestion and querying.
+- Assess incremental Flink processing overhead.
+- Compare projected PostgreSQL and Redis costs.
+
+Exclusions
+Performance testing of unrelated BCMA components.
+
+Acceptance Criteria
+- Agreed historical query performance targets are achieved.
+- Scaling limitations are understood and documented.
+- Existing Flink processing shows no unacceptable degradation.
+- Cost benefits are quantified against equivalent retention and workloads.
+
+Dependencies
+T03–T05; agreed NFRs and representative volumes
+
+------------------------------------------------------------
+
+T10 – Integration, Regression & Cutover
+Workstream: Release   |   Issue type: Task
+
+Objective
+Introduce PostgreSQL historical storage without impacting existing BCMA functionality.
+
+Implementation Steps
+- Validate end-to-end AppD and Flink persistence.
+- Reconcile Redis and PostgreSQL observations during dual-run.
+- Validate existing BCI/TCI auto-population and recommendation behaviour.
+- Execute controlled cutover and rollback validation.
+- Remove redundant Redis dependencies where applicable.
+
+Exclusions
+Changes to existing business rules and immediate complete Redis decommissioning.
+
+Acceptance Criteria
+- PostgreSQL becomes the primary historical repository.
+- Existing BCMA forms and auto-population remain operational.
+- Existing TCI recommendation behaviour is retained.
+- Cutover and rollback procedures are validated.
+- Remaining Redis dependencies are documented.
+
+Dependencies
+T07–T09; release approval
